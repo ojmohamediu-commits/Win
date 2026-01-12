@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>موقع اربح معي</title>
+    <style>
+        :root {
+            --primary-color: #4CAF50;
+            --secondary-color: #2196F3;
+            --bg-color: #f4f4f4;
+            --white: #ffffff;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; background-color: var(--bg-color); }
+
+        /* صفحة تسجيل الدخول */
+        #login-page { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; background: linear-gradient(135deg, #6e8efb, #a777e3); color: white; }
+        .login-box { background: white; padding: 20px; border-radius: 10px; color: #333; width: 80%; max-width: 400px; text-align: center; }
+        input { width: 90%; padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; }
+        button { background-color: var(--primary-color); color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 5px; width: 100%; }
+
+        /* الهيكل الرئيسي */
+        #main-app { display: none; padding-bottom: 70px; }
+        .header { background: var(--white); padding: 15px; text-align: center; box-shadow: 0 2px 5px rgba(0,0,0,0.1); sticky: top; }
+        .points-display { font-size: 20px; font-weight: bold; color: var(--primary-color); }
+
+        /* الصفحات */
+        .page { display: none; padding: 20px; animation: fadeIn 0.5s; }
+        .active-page { display: block; }
+
+        /* العجلة */
+        .wheel-container { text-align: center; background: white; padding: 20px; border-radius: 15px; margin-top: 20px; }
+        .wheel-btn { background: orange; font-size: 18px; margin-bottom: 10px; }
+
+        /* شريط التنقل السفلي */
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: white; display: flex; justify-content: space-around; padding: 10px 0; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); }
+        .nav-item { cursor: pointer; text-align: center; color: #777; font-size: 12px; }
+        .nav-item.active { color: var(--secondary-color); font-weight: bold; }
+
+        /* البطاقات */
+        .card { background: white; padding: 15px; margin-bottom: 15px; border-radius: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .status-red { color: red; }
+        .status-green { color: green; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <div id="login-page">
+        <div class="login-box">
+            <h2>تسجيل الدخول</h2>
+            <input type="text" id="username" placeholder="اسم المستخدم">
+            <input type="password" placeholder="كلمة المرور">
+            <button onclick="login()">دخول</button>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <div class="header">
+            <div>أهلاً، <span id="user-name-display"></span></div>
+            <div class="points-display">نقاطك: <span id="points">0</span></div>
+        </div>
+
+        <div id="home" class="page active-page">
+            <h3>الرئيسية - جمع النقاط</h3>
+            <div class="wheel-container">
+                <h4>عجلة الحظ اليومية</h4>
+                <div id="wheel-timer" style="color: red; margin-bottom: 10px;"></div>
+                <button class="wheel-btn" id="spin-btn" onclick="spinWheel()">إضغط للتدوير 🎡</button>
+                <p id="wheel-result"></p>
+            </div>
+
+            <div class="card">
+                <h4>شركات العروض</h4>
+                <p>أكمل المهام لربح مئات النقاط</p>
+                <a href="https://cdn.mychips.io/5.4.0.7/index.html?content_id=6d866f19-139d-4b8b-9314-4923d0c217e8&user_id=830794cf494da8b808afb2994cfe0fee" target="_blank">
+                    <button style="background-color: var(--secondary-color);">فتح شركة MyChips</button>
+                </a>
+            </div>
+        </div>
+
+        <div id="wallet" class="page">
+            <h3>المحفظة - سحب الأرباح</h3>
+            <p>1000 نقطة = 1 دولار</p>
+            <div class="card" onclick="requestWithdraw('Google Play $5', 5000)">
+                <b>بطاقة جوجل بلاي 5$</b> (5000 نقطة)
+            </div>
+            <div class="card" onclick="requestWithdraw('PayPal $1', 1000)">
+                <b>باي بال 1$</b> (1000 نقطة)
+            </div>
+            <div class="card" onclick="requestWithdraw('Roblox 800 Robux', 8000)">
+                <b>روبلوكس 800</b> (8000 نقطة)
+            </div>
+        </div>
+
+        <div id="status" class="page">
+            <h3>حالة الطلبات</h3>
+            <div id="orders-list">
+                <p>لا يوجد طلبات حالياً</p>
+            </div>
+        </div>
+
+        <nav class="bottom-nav">
+            <div class="nav-item active" onclick="showPage('home', this)">🏠<br>الرئيسية</div>
+            <div class="nav-item" onclick="showPage('wallet', this)">💰<br>المحفظة</div>
+            <div class="nav-item" onclick="showPage('status', this)">🕒<br>المراجعة</div>
+        </nav>
+    </div>
+
+    <script>
+        let points = parseInt(localStorage.getItem('userPoints')) || 0;
+        let orders = JSON.parse(localStorage.getItem('userOrders')) || [];
+
+        // تحديث النقاط عند التشغيل
+        document.getElementById('points').innerText = points;
+
+        function login() {
+            const name = document.getElementById('username').value;
+            if(name) {
+                document.getElementById('login-page').style.display = 'none';
+                document.getElementById('main-app').style.display = 'block';
+                document.getElementById('user-name-display').innerText = name;
+                updateTimer();
+            } else {
+                alert("يرجى إدخال اسمك");
+            }
+        }
+
+        function showPage(pageId, element) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active-page'));
+            document.getElementById(pageId).classList.add('active-page');
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            element.classList.add('active');
+            if(pageId === 'status') renderOrders();
+        }
+
+        // منطق عجلة الحظ
+        function spinWheel() {
+            const lastSpin = localStorage.getItem('lastSpin');
+            const now = new Date().getTime();
+            
+            if (lastSpin && now - lastSpin < 24 * 60 * 60 * 1000) {
+                alert("يمكنك التدوير مرة واحدة كل 24 ساعة!");
+                return;
+            }
+
+            let win = Math.floor(Math.random() * 10) + 1; // 1-10
+            if (Math.random() > 0.95) win = Math.floor(Math.random() * 50) + 50; // فرصة نادرة لـ 50+
+
+            points += win;
+            localStorage.setItem('userPoints', points);
+            localStorage.setItem('lastSpin', now);
+            
+            document.getElementById('points').innerText = points;
+            document.getElementById('wheel-result').innerText = `مبروك! ربحت ${win} نقطة`;
+            updateTimer();
+        }
+
+        function updateTimer() {
+            const lastSpin = localStorage.getItem('lastSpin');
+            const timerEl = document.getElementById('wheel-timer');
+            const btn = document.getElementById('spin-btn');
+
+            if (!lastSpin) return;
+
+            const interval = setInterval(() => {
+                const now = new Date().getTime();
+                const diff = (24 * 60 * 60 * 1000) - (now - lastSpin);
+
+                if (diff <= 0) {
+                    clearInterval(interval);
+                    timerEl.innerText = "العجلة جاهزة الآن!";
+                    btn.disabled = false;
+                } else {
+                    const hours = Math.floor(diff / (1000 * 60 * 60));
+                    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                    timerEl.innerText = `متبقي: ${hours} ساعة و ${minutes} دقيقة`;
+                    btn.disabled = true;
+                }
+            }, 1000);
+        }
+
+        // السحب والمراجعة
+        function requestWithdraw(item, cost) {
+            if (points < cost) {
+                alert("نقاطك غير كافية!");
+                return;
+            }
+            points -= cost;
+            localStorage.setItem('userPoints', points);
+            document.getElementById('points').innerText = points;
+
+            orders.push({ item: item, status: 'pending', date: new Date().toLocaleDateString() });
+            localStorage.setItem('userOrders', JSON.stringify(orders));
+            alert("تم إرسال طلبك للمراجعة!");
+        }
+
+        function renderOrders() {
+            const list = document.getElementById('orders-list');
+            list.innerHTML = orders.map(o => `
+                <div class="card">
+                    <b>${o.item}</b> - ${o.date} <br>
+                    الحالة: <span class="${o.status === 'pending' ? 'status-red' : 'status-green'}">
+                        ${o.status === 'pending' ? 'قيد المراجعة' : 'تم الدفع'}
+                    </span>
+                </div>
+            `).join('') || '<p>لا يوجد طلبات</p>';
+        }
+    </script>
+</body>
+</html>
